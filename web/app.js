@@ -128,28 +128,64 @@ function renderAllowlist(recipients) {
 
 function renderPayments(events) {
   if (events.length === 0) {
-    el.payments.innerHTML =
-      '<div class="empty"><strong>No payments yet</strong>' +
-      `The guard has not moved any funds in the last ${LEDGER_WINDOW.toLocaleString("en-GB")} ledgers. ` +
-      "Anything older is still counted in the totals above, but the RPC no longer serves those events.</div>";
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    const title = document.createElement("strong");
+    title.textContent = "No payments yet";
+    empty.append(
+      title,
+      document.createTextNode(
+        `The guard has not moved any funds in the last ${LEDGER_WINDOW.toLocaleString("en-GB")} ledgers. ` +
+          "Anything older is still counted in the totals above, but the RPC no longer serves those events.",
+      ),
+    );
+    el.payments.replaceChildren(empty);
     el.hint.textContent = "0 payments";
     return;
   }
-  const head =
-    '<div class="row head"><span>Time (UTC)</span><span>To</span><span>Amount</span><span>Spent after</span></div>';
-  const rows = events
-    .map(
-      (event) =>
-        `<div class="row">` +
-        `<span data-label="Time">${utcTime(event.at)}</span>` +
-        `<span class="to" data-label="To" title="${event.to}">` +
-        `<a href="${CONFIG.explorer}account/${event.to}" target="_blank" rel="noreferrer">${shortAddress(event.to)}</a></span>` +
-        `<span class="amount" data-label="Amount">${xlm(event.amount)} XLM</span>` +
-        `<span class="amount" data-label="Spent after">${xlm(event.total)} XLM</span>` +
-        `</div>`,
-    )
-    .join("");
-  el.payments.innerHTML = head + rows;
+
+  const head = document.createElement("div");
+  head.className = "row head";
+  for (const label of ["Time (UTC)", "To", "Amount", "Spent after"]) {
+    const cell = document.createElement("span");
+    cell.textContent = label;
+    head.append(cell);
+  }
+
+  const rows = events.map((event) => {
+    const row = document.createElement("div");
+    row.className = "row";
+
+    const time = document.createElement("span");
+    time.dataset.label = "Time";
+    time.textContent = utcTime(event.at);
+
+    const to = document.createElement("span");
+    to.className = "to";
+    to.dataset.label = "To";
+    to.setAttribute("title", event.to);
+    const link = document.createElement("a");
+    link.setAttribute("href", `${CONFIG.explorer}account/${event.to}`);
+    link.setAttribute("target", "_blank");
+    link.setAttribute("rel", "noreferrer");
+    link.textContent = shortAddress(event.to);
+    to.append(link);
+
+    const amount = document.createElement("span");
+    amount.className = "amount";
+    amount.dataset.label = "Amount";
+    amount.textContent = `${xlm(event.amount)} XLM`;
+
+    const total = document.createElement("span");
+    total.className = "amount";
+    total.dataset.label = "Spent after";
+    total.textContent = `${xlm(event.total)} XLM`;
+
+    row.append(time, to, amount, total);
+    return row;
+  });
+
+  el.payments.replaceChildren(head, ...rows);
   const count = `${events.length} payment${events.length === 1 ? "" : "s"}`;
   el.hint.textContent = `${count} in the last ${LEDGER_WINDOW.toLocaleString("en-GB")} ledgers`;
 }
