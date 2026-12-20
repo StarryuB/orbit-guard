@@ -1,6 +1,6 @@
 # Orbit Guard
 
-A spend guard for an AI agent that holds Stellar funds. The owner keeps the money in a Soroban contract, sets a daily cap and a list of allowed recipients, and the agent asks the contract to pay. The contract checks the recipient and the remaining budget before any token moves, then emits a `Spend` event.
+A spend guard for an AI agent that holds Stellar funds. The owner keeps the money in a Soroban contract, with a daily cap and a list of allowed recipients. The agent asks the contract to pay. The contract checks the recipient and the remaining budget before any token moves, then emits a `Spend` event.
 
 Built for Stellar Hacks: Full Orbit. Soroban contract in Rust, read-only console in plain HTML and JS.
 
@@ -12,7 +12,7 @@ Built for Stellar Hacks: Full Orbit. Soroban contract in Rust, read-only console
 | Deploy | [6415e5a3…6f27f](https://stellar.expert/explorer/testnet/tx/6415e5a3c24bd3b1c4cba7d1f7e3e4e1772ad79a9282c5db57185a4c4e46f27f) |
 | Set cap 100 XLM and one allowed recipient | [b53bf79b…84b58](https://stellar.expert/explorer/testnet/tx/b53bf79b79a977eaa3d5f08f7c80e3bd243ce9790e5e78f60b4c31a891784b58) |
 | Pay 25 XLM to the allowed recipient | [22dcf2db…58aa2](https://stellar.expert/explorer/testnet/tx/22dcf2db1fe5e73442ca156f403ccbe45d999735396f120ee286cb38c3458aa2) |
-| Pay 90 XLM, over the cap | Rejected before it reached the ledger. The contract returned `Error(Contract, #5)`, which is `OverDailyLimit`. No funds moved. |
+| Pay 90 XLM, over the cap | Rejected. The contract returned `Error(Contract, #5)`, which is `OverDailyLimit`. No transaction landed and no funds moved. |
 
 After the allowed payment the contract reports `spent_today` = 250000000 and `remaining` = 750000000 stroops.
 
@@ -22,7 +22,7 @@ After the allowed payment the contract reports `spent_today` = 250000000 and `re
 python3 -m http.server 8099 --directory web
 ```
 
-Open http://127.0.0.1:8099. It reads the contract from Soroban testnet on load, so it needs a network connection. No build step, no keys, nothing to install.
+Open http://127.0.0.1:8099. It reads the contract from Soroban testnet on load, so it needs a network connection. No build step and nothing to install.
 
 ## Test the contract
 
@@ -30,7 +30,14 @@ Open http://127.0.0.1:8099. It reads the contract from Soroban testnet on load, 
 cargo test
 ```
 
-Six tests run against the real contract entry points: an allowed payment moves tokens and adds to the day's total, an over-cap payment is rejected and leaves balances alone, a recipient outside the list is rejected, the spend window rolls over after 24 hours, removing a recipient blocks payment, and a zero amount is rejected.
+Six tests run against the real contract entry points:
+
+- An allowed payment moves tokens and adds to the day's total.
+- An over-cap payment is rejected and leaves balances alone.
+- A recipient outside the list is rejected.
+- The spend window rolls over after 24 hours.
+- Removing a recipient blocks payment.
+- A zero amount is rejected.
 
 ## Deploy your own
 
@@ -38,7 +45,7 @@ Six tests run against the real contract entry points: an allowed payment moves t
 ./scripts/deploy.sh
 ```
 
-It builds the wasm, creates a testnet key if one is missing, funds it from friendbot, deploys, and prints the contract ID.
+It builds the wasm and creates a testnet key if one is missing, then funds it from friendbot, deploys, and prints the contract ID.
 
 ## How a payment is decided
 
@@ -70,7 +77,7 @@ Errors: `1` NotInitialized, `2` AlreadyInitialized, `3` InvalidAmount, `4` Recip
 
 All amounts are `i128` in stroops. 1 XLM is 10,000,000 stroops.
 
-## Limits worth knowing
+## Limits
 
 - The testnet RPC scans about 8,000 ledgers per event query. The console shows payments from that window and says so on the page.
 - One token per guard. The token address is fixed at `init`.
