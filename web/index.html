@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Orbit Guard</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="bar">
+        <div>
+          <h1>Orbit Guard</h1>
+          <p class="sub">Spend limits for an AI agent on Stellar. Every payment is checked on-chain before funds move.</p>
+        </div>
+        <a class="contract" id="contract-link" href="#" target="_blank" rel="noreferrer">
+          <span class="dot" aria-hidden="true"></span>
+          <code id="contract-id">loading</code>
+        </a>
+      </header>
+
+      <section class="stats" id="stats" aria-busy="true">
+        <article class="stat">
+          <p class="label">Daily limit</p>
+          <p class="value" id="stat-limit">--</p>
+          <p class="unit">XLM</p>
+        </article>
+        <article class="stat">
+          <p class="label">Spent today</p>
+          <p class="value" id="stat-spent">--</p>
+          <p class="unit">XLM</p>
+        </article>
+        <article class="stat">
+          <p class="label">Left today</p>
+          <p class="value" id="stat-left">--</p>
+          <p class="unit">XLM</p>
+        </article>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Payments</h2>
+          <p class="hint" id="payments-hint">Reading testnet</p>
+        </div>
+        <div id="payments" class="rows">
+          <div class="row skeleton" aria-hidden="true"></div>
+          <div class="row skeleton" aria-hidden="true"></div>
+          <div class="row skeleton" aria-hidden="true"></div>
+        </div>
+      </section>
+
+      <footer class="foot">
+        <p id="status">Connecting to Soroban testnet</p>
+        <button id="retry" class="retry" hidden>Try again</button>
+      </footer>
+    </main>
+    <script src="vendor/stellar-sdk.min.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

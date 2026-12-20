@@ -1,0 +1,12 @@
+# Rust's output directory
+target
+
+# Local settings
+.soroban
+.stellar
+
+# Soroban test snapshots
+contracts/*/test_snapshots
+
+# Node modules for the console
+node_modules
