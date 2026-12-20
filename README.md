@@ -1,6 +1,6 @@
 # Orbit Guard
 
-A spend guard for an AI agent that holds Stellar funds. The guard holds the daily cap, the allowlist and the agent address on-chain; the owner approves the guard once on the token, and every payment it lets through is checked against the cap before the money moves. The agent asks the contract to pay; it never holds the key to the money, so the guard can only ever move what the owner allowed. The contract checks the recipient and the remaining budget before any token moves, then emits a `Spend` event.
+A spend guard for an AI agent that holds Stellar funds. The guard holds the daily cap, the allowlist and the agent address on-chain; the owner approves the guard once on the token (SEP-41 `approve`), and every payment it lets through is checked against the cap. The agent asks the contract to pay; it never holds the key to the money, so the guard can only ever move what the owner allowed. The contract checks the recipient and the remaining budget before any token moves, then emits a `Spend` event.
 
 Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit). Soroban contract in Rust, read-only console in plain HTML and JS.
 
@@ -14,8 +14,9 @@ Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hac
 | Owner sets the agent | [f8b03687…15db1](https://stellar.expert/explorer/testnet/tx/f8b03687c1c6f2325f21e92bb91996c1b031bca5e90acdd3b00377ad05b15db1) |
 | Owner approves the guard on the token | [347e7b44…ed82c](https://stellar.expert/explorer/testnet/tx/347e7b44ab29600bf9321578c98104f819deeb98c5b64cf0db81f5110e2ed82c) |
 | Agent pays 25 XLM inside the cap | [1d64d115…5f3bf](https://stellar.expert/explorer/testnet/tx/1d64d115c521a44619e7be5912bc069657b64f9476539ae85e91694f9695f3bf) |
-| Pay 90 XLM, over the cap | The 90 XLM payment was rejected in simulation with `Error(Contract, #5)` (`OverDailyLimit`); nothing was ever submitted, so no funds moved. |
+| Agent pays 1 XLM, then 1 XLM again | [3c89c2ed…5a606](https://stellar.expert/explorer/testnet/tx/3c89c2ed365cd8fbb5a5951fd2442453d5a379f31e386a7b04099ea442c5a606) and [9805c34c…ee532](https://stellar.expert/explorer/testnet/tx/9805c34ce2fea52c0908117cc9a3bc74991d5e0939181d3aa58f4134cc6ee532) |
 
+A 90 XLM payment is rejected at simulation with `Error(Contract, #5)` (`OverDailyLimit`); no transaction exists for it.
 The contract reports `spent_today` = 270000000 and `remaining` = 730000000 stroops: 27 XLM of the 100 XLM cap is spent, and `agent` returns the address the owner set.
 
 ## Run the console
@@ -24,7 +25,7 @@ The contract reports `spent_today` = 270000000 and `remaining` = 730000000 stroo
 python3 -m http.server 8099 --directory web
 ```
 
-Open http://127.0.0.1:8099. It reads the contract from Soroban testnet on load, so it needs a network connection. No build step and nothing to install.
+Open http://127.0.0.1:8099. It reads the contract from Soroban testnet on load, so it needs a network. No build step, and nothing to install to view it.
 
 ### Check the console
 
@@ -32,7 +33,7 @@ Open http://127.0.0.1:8099. It reads the contract from Soroban testnet on load, 
 cd web && npm install && npm run check:ui
 ```
 
-The page itself still has no dependencies; this only installs Playwright. The check serves `web/`, opens it in Chromium against the live contract, and asserts what a person sees: the three totals add up, the allowlist is drawn, the payment count matches the rendered rows, a failed RPC shows dashes instead of numbers, and the phone layout stacks with labels. It writes one screenshot per state into `web/screenshots/`.
+The page has no dependencies; this only installs Playwright. The check serves `web/`, opens it in Chromium against the live contract, and asserts what a person sees: the three totals add up, the allowlist is drawn, the payment count matches the rendered rows, a failed RPC shows dashes instead of numbers, and the phone layout stacks with labels. It writes one screenshot per state into `web/screenshots/`.
 
 ## Test the contract
 
@@ -54,7 +55,7 @@ Fourteen tests run against the real contract entry points:
 - Revoking the agent stops agent payments.
 - The admin surface stays owner-only.
 
-Measured with `cargo test` on the `agent-pay` branch: **14 passed, 0 failed** (`soroban-sdk` 30.1.0).
+Measured with `cargo test` on this commit: **14 passed, 0 failed** (`soroban-sdk` 30.1.0).
 
 ## Deploy your own
 
@@ -62,7 +63,7 @@ Measured with `cargo test` on the `agent-pay` branch: **14 passed, 0 failed** (`
 ./scripts/deploy.sh
 ```
 
-It builds the wasm and creates a testnet key if one is missing, then funds it from friendbot, deploys, and prints the contract ID.
+It builds the wasm, creates and funds a testnet key if missing, deploys, and prints the contract ID.
 
 ## How a payment is decided
 
@@ -71,12 +72,12 @@ It builds the wasm and creates a testnet key if one is missing, then funds it fr
 1. The caller is the owner. `owner.require_auth()`.
 2. `amount` is greater than zero.
 3. `to` is in the allowlist.
-4. The spend window is current. If 24 hours have passed since the window opened, the counter resets.
+4. The spend window is current; if 24 hours have passed since it opened, the counter resets.
 5. `spent + amount` does not exceed the daily cap.
 
 Then it transfers the token and emits `Spend { to, amount, total }`.
 
-`pay_as_agent(agent, to, amount)` runs the same checks through one shared helper, with one difference: the address stored by `set_agent` must match the `agent` argument and prove it with its own signature (`agent.require_auth()`), and the transfer runs as `transfer_from` against the owner's allowance instead of `transfer` from the owner. The allowlist, the window and the cap apply exactly as they do on the owner path.
+`pay_as_agent(agent, to, amount)` runs the same checks through one shared helper, with one difference: the address stored by `set_agent` must match the `agent` argument and prove it with its own signature (`agent.require_auth()`), and the transfer runs as `transfer_from` against the owner's allowance instead of `transfer` from the owner. The allowlist, window and cap apply exactly as on the owner path.
 
 ## Interface
 
@@ -102,7 +103,7 @@ All amounts are `i128` in stroops. 1 XLM is 10,000,000 stroops.
 
 ## Limits
 
-- The console reads the last 8,000 ledgers (`LEDGER_WINDOW` in `web/app.js`), the span one event query returns. It shows payments from that window and says so on the page.
+- The console reads the last 8,000 ledgers (`LEDGER_WINDOW` in `web/app.js`), the most one event query returns, and says so on the page.
 - One token per guard. The token address is fixed at `init`.
 - The console is read-only. It never asks for a key and cannot spend.
 
