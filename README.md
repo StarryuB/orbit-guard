@@ -1,6 +1,6 @@
 # Orbit Guard
 
-A spend guard for an AI agent that holds Stellar funds. The owner keeps the money in a Soroban contract, with a daily cap and a list of allowed recipients. The agent asks the contract to pay. The owner approves the guard once on the token (SEP-41 `approve`, spender = the guard), so the guard can only ever move what the owner allowed and the agent never holds the key to the money. The contract checks the recipient and the remaining budget before any token moves, then emits a `Spend` event.
+A spend guard for an AI agent that holds Stellar funds. The guard holds the daily cap, the allowlist and the agent address on-chain; the owner approves the guard once on the token, and every payment it lets through is checked against the cap before the money moves. The agent asks the contract to pay. The owner approves the guard once on the token (SEP-41 `approve`, spender = the guard), so the guard can only ever move what the owner allowed and the agent never holds the key to the money. The contract checks the recipient and the remaining budget before any token moves, then emits a `Spend` event.
 
 Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit). Soroban contract in Rust, read-only console in plain HTML and JS.
 
