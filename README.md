@@ -1,6 +1,6 @@
 # Orbit Guard
 
-A spend guard for an AI agent that holds Stellar funds. The owner keeps the money in a Soroban contract, with a daily cap and a list of allowed recipients. The agent asks the contract to pay. The contract checks the recipient and the remaining budget before any token moves, then emits a `Spend` event.
+A spend guard for an AI agent that holds Stellar funds. The owner keeps the money in a Soroban contract, with a daily cap and a list of allowed recipients. The agent asks the contract to pay. The owner approves the guard once on the token (SEP-41 `approve`, spender = the guard), so the guard can only ever move what the owner allowed and the agent never holds the key to the money. The contract checks the recipient and the remaining budget before any token moves, then emits a `Spend` event.
 
 Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit). Soroban contract in Rust, read-only console in plain HTML and JS.
 
@@ -8,13 +8,15 @@ Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hac
 
 | Item | Value |
 |---|---|
-| Contract | `CDJ6VJEHWUWDVB7UAKZTPHXG3RLAD4RMKBZWXTZWWRSU2RR3BXKLEO2O` |
-| Deploy | [6415e5a3…6f27f](https://stellar.expert/explorer/testnet/tx/6415e5a3c24bd3b1c4cba7d1f7e3e4e1772ad79a9282c5db57185a4c4e46f27f) |
-| Set cap 100 XLM and one allowed recipient | [b53bf79b…84b58](https://stellar.expert/explorer/testnet/tx/b53bf79b79a977eaa3d5f08f7c80e3bd243ce9790e5e78f60b4c31a891784b58) |
-| Pay 25 XLM to the allowed recipient | [22dcf2db…58aa2](https://stellar.expert/explorer/testnet/tx/22dcf2db1fe5e73442ca156f403ccbe45d999735396f120ee286cb38c3458aa2) |
+| Contract | `CBRCOKRS6IJTACNE4TAOKQP5FDP4VMQ2J5W7FTBRDN45I3ZWPWM5CBEP` |
+| Deploy | [aa8fd6d8…da32f](https://stellar.expert/explorer/testnet/tx/aa8fd6d8637f0eb65c341f8bde84faf2afb21f56dbca1e5d2507143eaecda32f) |
+| Init: cap 100 XLM, one allowed recipient | [f67df802…bf8b2](https://stellar.expert/explorer/testnet/tx/f67df8022fa2ded7e312453bd488f589453bf281522dcdfca735a1147d1bf8b2) |
+| Owner sets the agent | [f8b03687…15db1](https://stellar.expert/explorer/testnet/tx/f8b03687c1c6f2325f21e92bb91996c1b031bca5e90acdd3b00377ad05b15db1) |
+| Owner approves the guard on the token | [347e7b44…ed82c](https://stellar.expert/explorer/testnet/tx/347e7b44ab29600bf9321578c98104f819deeb98c5b64cf0db81f5110e2ed82c) |
+| Agent pays 25 XLM inside the cap | [1d64d115…5f3bf](https://stellar.expert/explorer/testnet/tx/1d64d115c521a44619e7be5912bc069657b64f9476539ae85e91694f9695f3bf) |
 | Pay 90 XLM, over the cap | The 90 XLM payment was rejected in simulation with `Error(Contract, #5)` (`OverDailyLimit`); nothing was ever submitted, so no funds moved. |
 
-After the allowed payment the contract reports `spent_today` = 250000000 and `remaining` = 750000000 stroops.
+The contract reports `spent_today` = 270000000 and `remaining` = 730000000 stroops: 27 XLM of the 100 XLM cap is spent, and `agent` returns the address the owner set.
 
 ## Run the console
 
@@ -38,7 +40,7 @@ The page itself still has no dependencies; this only installs Playwright. The ch
 cargo test
 ```
 
-Six tests run against the real contract entry points:
+Fourteen tests run against the real contract entry points:
 
 - An allowed payment moves tokens and adds to the day's total.
 - An over-cap payment is rejected and leaves balances alone.
@@ -46,6 +48,13 @@ Six tests run against the real contract entry points:
 - The spend window rolls over after 24 hours.
 - Removing a recipient blocks payment.
 - A zero amount is rejected.
+- An agent the owner configured pays inside the same cap and allowlist.
+- A payment from an address that is not the configured agent is rejected.
+- An agent payment with no owner allowance is rejected.
+- Revoking the agent stops agent payments.
+- The admin surface stays owner-only.
+
+Measured with `cargo test` on the `agent-pay` branch: **14 passed, 0 failed** (`soroban-sdk` 30.1.0).
 
 ## Deploy your own
 
@@ -67,6 +76,8 @@ It builds the wasm and creates a testnet key if one is missing, then funds it fr
 
 Then it transfers the token and emits `Spend { to, amount, total }`.
 
+`pay_as_agent(agent, to, amount)` runs the same checks through one shared helper, with one difference: the address stored by `set_agent` must match the `agent` argument and prove it with its own signature (`agent.require_auth()`), and the transfer runs as `transfer_from` against the owner's allowance instead of `transfer` from the owner. The allowlist, the window and the cap apply exactly as they do on the owner path.
+
 ## Interface
 
 | Function | Arguments | Returns |
@@ -80,8 +91,12 @@ Then it transfers the token and emits `Spend { to, amount, total }`.
 | `spent_today` | none | `i128` |
 | `remaining` | none | `i128` |
 | `recipients` | none | `vec<address>` |
+| `set_agent` | `agent: address` | `Result<(), Error>` |
+| `clear_agent` | none | `Result<(), Error>` |
+| `agent` | none | `Option<address>` |
+| `pay_as_agent` | `agent: address`, `to: address`, `amount: i128` | `Result<i128, Error>` (total spent today) |
 
-Errors: `1` NotInitialized, `2` AlreadyInitialized, `3` InvalidAmount, `4` RecipientNotAllowed, `5` OverDailyLimit.
+Errors: `1` NotInitialized, `2` AlreadyInitialized, `3` InvalidAmount, `4` RecipientNotAllowed, `5` OverDailyLimit, `6` AgentNotSet, `7` NotAgent.
 
 All amounts are `i128` in stroops. 1 XLM is 10,000,000 stroops.
 

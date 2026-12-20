@@ -1,7 +1,7 @@
 // Orbit Guard console: reads the guard's limits, its allowlist and its Spend
 // events from Soroban testnet. No build step, no server, no private keys.
 const CONFIG = {
-  contractId: "CDJ6VJEHWUWDVB7UAKZTPHXG3RLAD4RMKBZWXTZWWRSU2RR3BXKLEO2O",
+  contractId: "CBRCOKRS6IJTACNE4TAOKQP5FDP4VMQ2J5W7FTBRDN45I3ZWPWM5CBEP",
   rpcUrl: "https://soroban-testnet.stellar.org",
   networkPassphrase: "Test SDF Network ; September 2015",
   // Read-only source account for simulations. It never signs anything.
