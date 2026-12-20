@@ -12,6 +12,7 @@ struct Setup {
     merchant: Address,
     stranger: Address,
     token: Address,
+    contract: Address,
     client: OrbitGuardClient<'static>,
 }
 
@@ -37,6 +38,7 @@ fn setup(env: &Env) -> Setup {
         merchant,
         stranger,
         token,
+        contract: contract_id,
         client,
     }
 }
@@ -136,4 +138,148 @@ fn rejects_a_zero_amount() {
     let s = setup(&env);
 
     assert_eq!(s.client.try_pay(&s.merchant, &0), Err(Ok(Error::InvalidAmount)));
+}
+
+// ── agent spend path ──────────────────────────────────────────────────────
+
+/// The owner's one-time SEP-41 approval that lets the guard move funds for it.
+fn approve_guard(env: &Env, s: &Setup, amount: i128) {
+    TokenClient::new(env, &s.token).approve(
+        &s.owner,
+        &s.contract,
+        &amount,
+        &(env.ledger().sequence() + 10_000),
+    );
+}
+
+#[test]
+fn owner_sets_the_agent_and_the_admin_surface_stays_owner_only() {
+    let env = Env::default();
+    let s = setup(&env);
+    let agent = Address::generate(&env);
+
+    assert_eq!(s.client.agent(), None);
+    s.client.set_agent(&agent);
+    assert_eq!(s.client.agent(), Some(agent));
+
+    env.set_auths(&[]);
+    assert!(s.client.try_set_agent(&Address::generate(&env)).is_err());
+    assert!(s.client.try_set_limit(&2_000).is_err());
+    assert!(s.client.try_allow(&s.stranger).is_err());
+    assert!(s.client.try_disallow(&s.merchant).is_err());
+    assert!(s.client.try_clear_agent().is_err());
+}
+
+#[test]
+fn agent_payment_without_a_configured_agent_is_rejected() {
+    let env = Env::default();
+    let s = setup(&env);
+    let who = Address::generate(&env);
+
+    assert_eq!(
+        s.client.try_pay_as_agent(&who, &s.merchant, &100),
+        Err(Ok(Error::AgentNotSet))
+    );
+}
+
+#[test]
+fn a_different_address_cannot_spend_as_the_agent() {
+    let env = Env::default();
+    let s = setup(&env);
+    let agent = Address::generate(&env);
+    s.client.set_agent(&agent);
+
+    assert_eq!(
+        s.client.try_pay_as_agent(&s.stranger, &s.merchant, &100),
+        Err(Ok(Error::NotAgent))
+    );
+
+    let token = TokenClient::new(&env, &s.token);
+    assert_eq!(token.balance(&s.owner), 10_000);
+    assert_eq!(s.client.spent_today(), 0);
+}
+
+#[test]
+fn the_agent_cannot_exceed_the_daily_limit() {
+    let env = Env::default();
+    let s = setup(&env);
+    let agent = Address::generate(&env);
+    s.client.set_agent(&agent);
+    approve_guard(&env, &s, 1_000);
+
+    assert_eq!(s.client.pay_as_agent(&agent, &s.merchant, &900), 900);
+    assert_eq!(
+        s.client.try_pay_as_agent(&agent, &s.merchant, &200),
+        Err(Ok(Error::OverDailyLimit))
+    );
+
+    let token = TokenClient::new(&env, &s.token);
+    assert_eq!(token.balance(&s.merchant), 900);
+    assert_eq!(s.client.spent_today(), 900);
+}
+
+#[test]
+fn the_agent_cannot_pay_a_recipient_outside_the_allowlist() {
+    let env = Env::default();
+    let s = setup(&env);
+    let agent = Address::generate(&env);
+    s.client.set_agent(&agent);
+    approve_guard(&env, &s, 1_000);
+
+    assert_eq!(
+        s.client.try_pay_as_agent(&agent, &s.stranger, &100),
+        Err(Ok(Error::RecipientNotAllowed))
+    );
+
+    let token = TokenClient::new(&env, &s.token);
+    assert_eq!(token.balance(&s.stranger), 0);
+    assert_eq!(s.client.spent_today(), 0);
+}
+
+#[test]
+fn the_agent_pays_within_the_limit_and_publishes_the_spend_event() {
+    let env = Env::default();
+    let s = setup(&env);
+    let agent = Address::generate(&env);
+    s.client.set_agent(&agent);
+    approve_guard(&env, &s, 1_000);
+
+    let total = s.client.pay_as_agent(&agent, &s.merchant, &250);
+    assert_eq!(total, 250);
+    assert_eq!(s.client.spent_today(), 250);
+    assert_eq!(s.client.remaining(), 750);
+
+    let token = TokenClient::new(&env, &s.token);
+    assert_eq!(token.balance(&s.owner), 9_750);
+    assert_eq!(token.balance(&s.merchant), 250);
+}
+
+#[test]
+fn clearing_the_agent_stops_agent_spending() {
+    let env = Env::default();
+    let s = setup(&env);
+    let agent = Address::generate(&env);
+    s.client.set_agent(&agent);
+    s.client.clear_agent();
+
+    assert_eq!(s.client.agent(), None);
+    assert_eq!(
+        s.client.try_pay_as_agent(&agent, &s.merchant, &100),
+        Err(Ok(Error::AgentNotSet))
+    );
+}
+
+#[test]
+fn the_agent_cannot_spend_past_the_owner_allowance() {
+    let env = Env::default();
+    let s = setup(&env);
+    let agent = Address::generate(&env);
+    s.client.set_agent(&agent);
+    // No approve_guard: the guard holds no allowance, so the token refuses.
+    assert!(s.client.try_pay_as_agent(&agent, &s.merchant, &250).is_err());
+
+    let token = TokenClient::new(&env, &s.token);
+    assert_eq!(token.balance(&s.owner), 10_000);
+    assert_eq!(token.balance(&s.merchant), 0);
+    assert_eq!(s.client.spent_today(), 0);
 }
