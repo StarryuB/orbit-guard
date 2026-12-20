@@ -109,13 +109,20 @@ function renderAllowlist(recipients) {
     el.allowHint.textContent = "0 allowed";
     return;
   }
-  el.allowlist.innerHTML = recipients
-    .map(
-      (address) =>
-        `<a class="chip" href="${CONFIG.explorer}account/${address}" target="_blank" rel="noreferrer" title="${address}">` +
-        `<code>${shortAddress(address)}</code></a>`,
-    )
-    .join("");
+  el.allowlist.replaceChildren(
+    ...recipients.map((address) => {
+      const chip = document.createElement("a");
+      chip.className = "chip";
+      chip.href = `${CONFIG.explorer}account/${address}`;
+      chip.target = "_blank";
+      chip.rel = "noreferrer";
+      chip.title = address;
+      const code = document.createElement("code");
+      code.textContent = shortAddress(address);
+      chip.append(code);
+      return chip;
+    }),
+  );
   el.allowHint.textContent = `${recipients.length} allowed`;
 }
 
