@@ -24,6 +24,14 @@ python3 -m http.server 8099 --directory web
 
 Open http://127.0.0.1:8099. It reads the contract from Soroban testnet on load, so it needs a network connection. No build step and nothing to install.
 
+### Check the console
+
+```
+cd web && npm install && npm run check:ui
+```
+
+The page itself still has no dependencies; this only installs Playwright. The check serves `web/`, opens it in Chromium against the live contract, and asserts what a person sees: the three totals add up, the allowlist is drawn, the payment count matches the rendered rows, a failed RPC shows dashes instead of numbers, and the phone layout stacks with labels. It writes one screenshot per state into `web/screenshots/`.
+
 ## Test the contract
 
 ```

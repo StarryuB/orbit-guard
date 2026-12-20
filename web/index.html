@@ -3,7 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Orbit Guard</title>
+    <title>Orbit Guard — spend limits for an AI agent</title>
+    <meta
+      name="description"
+      content="Reads the Orbit Guard contract on Soroban testnet: the daily spend limit, what is left today, the recipient allowlist, and every payment."
+    />
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
@@ -23,18 +27,29 @@
         <article class="stat">
           <p class="label">Daily limit</p>
           <p class="value" id="stat-limit">--</p>
-          <p class="unit">XLM</p>
+          <p class="unit" id="stat-limit-note">XLM</p>
         </article>
         <article class="stat">
           <p class="label">Spent today</p>
           <p class="value" id="stat-spent">--</p>
-          <p class="unit">XLM</p>
+          <p class="unit" id="stat-spent-note">XLM</p>
         </article>
         <article class="stat">
           <p class="label">Left today</p>
           <p class="value" id="stat-left">--</p>
-          <p class="unit">XLM</p>
+          <p class="unit" id="stat-left-note">XLM</p>
         </article>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Allowed recipients</h2>
+          <p class="hint" id="allow-hint">Reading testnet</p>
+        </div>
+        <div id="allowlist" class="allowlist">
+          <div class="chip skeleton" aria-hidden="true"></div>
+          <div class="chip skeleton" aria-hidden="true"></div>
+        </div>
       </section>
 
       <section class="panel">
@@ -50,7 +65,7 @@
       </section>
 
       <footer class="foot">
-        <p id="status">Connecting to Soroban testnet</p>
+        <p id="status" role="status" aria-live="polite">Connecting to Soroban testnet</p>
         <button id="retry" class="retry" hidden>Try again</button>
       </footer>
     </main>
